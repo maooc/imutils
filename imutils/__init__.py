@@ -17,7 +17,10 @@ from .convenience import grab_contours
 from .convenience import is_cv2
 from .convenience import is_cv3
 from .convenience import is_cv4
+from .convenience import is_cv5
 from .convenience import check_opencv_version
 from .convenience import build_montages
 from .convenience import adjust_brightness_contrast
 from .meta import find_function
+from . import bbox
+from . import augmentation

@@ -1,5 +1,5 @@
 # import the necessary packages
-from ..convenience import is_cv3
+from ..convenience import is_cv3, is_cv4, is_cv5
 import cv2
 
 def count_frames(path, override=False):
@@ -21,8 +21,8 @@ def count_frames(path, override=False):
 		# or may fail entirely based on your which video codecs
 		# you have installed
 		try:
-			# check if we are using OpenCV 3
-			if is_cv3():
+			# check if we are using OpenCV 3, 4, or 5
+			if is_cv3() or is_cv4() or is_cv5():
 				total = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
 
 			# otherwise, we are using OpenCV 2.4
