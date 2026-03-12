@@ -62,7 +62,18 @@ def rotate_bound(image, angle):
     # perform the actual rotation and return the image
     return cv2.warpAffine(image, M, (nW, nH))
 
-def resize(image, width=None, height=None, inter=cv2.INTER_AREA):
+def resize(image, width=None, height=None, inter=cv2.INTER_AREA, bboxes=None):
+    """
+    Resize the image, optionally scaling bounding boxes accordingly.
+    
+    :param image: Input image
+    :param width: Target width (optional)
+    :param height: Target height (optional)
+    :param inter: Interpolation method
+    :param bboxes: List of bounding boxes to resize along with image. 
+                   Each box can be [x, y, w, h] or [xmin, ymin, xmax, ymax]
+    :return: Resized image, or (resized_image, resized_bboxes) if bboxes provided
+    """
     # initialize the dimensions of the image to be resized and
     # grab the image size
     dim = None
@@ -71,6 +82,8 @@ def resize(image, width=None, height=None, inter=cv2.INTER_AREA):
     # if both the width and height are None, then return the
     # original image
     if width is None and height is None:
+        if bboxes is not None:
+            return image, bboxes
         return image
 
     # check to see if the width is None
@@ -89,6 +102,27 @@ def resize(image, width=None, height=None, inter=cv2.INTER_AREA):
 
     # resize the image
     resized = cv2.resize(image, dim, interpolation=inter)
+    
+    # resize bounding boxes if provided
+    if bboxes is not None:
+        scale_x = dim[0] / float(w)
+        scale_y = dim[1] / float(h)
+        
+        resized_bboxes = []
+        for box in bboxes:
+            # Detect format: if box[2] < box[0] * 10, assume xywh format
+            if box[2] < box[0] * 10:
+                # xywh format
+                x, y, bw, bh = box
+                resized_box = [x * scale_x, y * scale_y, bw * scale_x, bh * scale_y]
+            else:
+                # xyxy format
+                xmin, ymin, xmax, ymax = box
+                resized_box = [xmin * scale_x, ymin * scale_y, 
+                              xmax * scale_x, ymax * scale_y]
+            resized_bboxes.append(resized_box)
+        
+        return resized, resized_bboxes
 
     # return the resized image
     return resized
@@ -154,7 +188,7 @@ def auto_canny(image, sigma=0.33):
 def grab_contours(cnts):
     # if the length the contours tuple returned by cv2.findContours
     # is '2' then we are using either OpenCV v2.4, v4-beta, or
-    # v4-official
+    # v4-official, or v5.x (OpenCV 5.x maintains the same API as 4.x)
     if len(cnts) == 2:
         cnts = cnts[0]
 
@@ -173,6 +207,22 @@ def grab_contours(cnts):
 
     # return the actual contours array
     return cnts
+
+def find_contours(image, mode=cv2.RETR_EXTERNAL, method=cv2.CHAIN_APPROX_SIMPLE):
+    """
+    Wrapper around cv2.findContours that handles OpenCV version differences
+    including OpenCV 2.x, 3.x, 4.x, and 5.x
+    
+    :param image: Input binary image
+    :param mode: Contour retrieval mode
+    :param method: Contour approximation method
+    :return: contours (list of numpy arrays)
+    """
+    # OpenCV 5.x and 4.x return (contours, hierarchy) - 2 elements
+    # OpenCV 3.x returns (image, contours, hierarchy) - 3 elements  
+    # OpenCV 2.x returns (contours, hierarchy) - 2 elements
+    cnts = cv2.findContours(image.copy(), mode, method)
+    return grab_contours(cnts)
 
 def is_cv2(or_better=False):
     # grab the OpenCV major version number
@@ -206,6 +256,17 @@ def is_cv4(or_better=False):
 
     # otherwise we want to check for *strictly* OpenCV 4
     return major == 4
+
+def is_cv5(or_better=False):
+    # grab the OpenCV major version number
+    major = get_opencv_major_version()
+
+    # check to see if we are using *at least* OpenCV 5
+    if or_better:
+        return major >= 5
+
+    # otherwise we want to check for *strictly* OpenCV 5
+    return major == 5
 
 def get_opencv_major_version(lib=None):
     # if the supplied library is None, import OpenCV

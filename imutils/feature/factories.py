@@ -1,4 +1,4 @@
-from ..convenience import is_cv2
+from ..convenience import is_cv2, is_cv3, is_cv4, is_cv5
 import cv2
 from .dense import DENSE
 from .gftt import GFTT
@@ -26,6 +26,7 @@ if is_cv2():
         return cv2.DescriptorMatcher_create(method)
 
 else:
+    # OpenCV 3.x, 4.x, and 5.x compatible factories
     try:
         _DETECTOR_FACTORY = {"BRISK": cv2.BRISK_create,
                              "DENSE": DENSE,
@@ -34,26 +35,44 @@ else:
                              "HARRIS": HARRIS,
                              "MSER": cv2.MSER_create,
                              "ORB": cv2.ORB_create,
-                             "SIFT": cv2.xfeatures2d.SIFT_create,
-                             "SURF": cv2.xfeatures2d.SURF_create,
-                             "STAR": cv2.xfeatures2d.StarDetector_create
                              }
-
-        _EXTRACTOR_FACTORY = {"SIFT": cv2.xfeatures2d.SIFT_create,
-                              "ROOTSIFT": RootSIFT,
-                              "SURF": cv2.xfeatures2d.SURF_create,
-                              "BRIEF": cv2.xfeatures2d.BriefDescriptorExtractor_create,
+        
+        _EXTRACTOR_FACTORY = {"ROOTSIFT": RootSIFT,
                               "ORB": cv2.ORB_create,
                               "BRISK": cv2.BRISK_create,
-                              "FREAK": cv2.xfeatures2d.FREAK_create
                               }
-
+        
         _MATCHER_FACTORY = {"BruteForce": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE,
                            "BruteForce-SL2": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE_SL2,
                            "BruteForce-L1": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE_L1,
                            "BruteForce-Hamming": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE_HAMMING,
+                           "BruteForce-HammingLUT": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE_HAMMINGLUT,
                            "FlannBased": cv2.DESCRIPTOR_MATCHER_FLANNBASED
                            }
+        
+        # Try to add contrib modules if available (xfeatures2d)
+        # Note: In OpenCV 5.x, some of these may be in the main module
+        try:
+            import cv2.xfeatures2d as xfd
+            _DETECTOR_FACTORY.update({
+                "SIFT": xfd.SIFT_create,
+                "SURF": xfd.SURF_create,
+                "STAR": xfd.StarDetector_create
+            })
+            _EXTRACTOR_FACTORY.update({
+                "SIFT": xfd.SIFT_create,
+                "SURF": xfd.SURF_create,
+                "BRIEF": xfd.BriefDescriptorExtractor_create,
+                "FREAK": xfd.FREAK_create
+            })
+        except (AttributeError, ImportError):
+            # xfeatures2d not available, try main cv2 module (OpenCV 5.x may have SIFT here)
+            try:
+                if hasattr(cv2, 'SIFT_create'):
+                    _DETECTOR_FACTORY["SIFT"] = cv2.SIFT_create
+                    _EXTRACTOR_FACTORY["SIFT"] = cv2.SIFT_create
+            except:
+                pass
 
     except AttributeError:
         _DETECTOR_FACTORY = {"MSER": cv2.MSER_create,
@@ -68,6 +87,12 @@ else:
         _EXTRACTOR_FACTORY = {"ORB": cv2.ORB_create,
                               "BRISK": cv2.BRISK_create
                               }
+        
+        _MATCHER_FACTORY = {"BruteForce": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE,
+                           "BruteForce-L1": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE_L1,
+                           "BruteForce-Hamming": cv2.DESCRIPTOR_MATCHER_BRUTEFORCE_HAMMING,
+                           "FlannBased": cv2.DESCRIPTOR_MATCHER_FLANNBASED
+                           }
 
     _CONTRIB_FUNCS = {"SIFT", "ROOTSIFT", "SURF", "STAR", "BRIEF", "FREAK"}
 
