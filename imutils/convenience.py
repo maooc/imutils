@@ -62,7 +62,7 @@ def rotate_bound(image, angle):
     # perform the actual rotation and return the image
     return cv2.warpAffine(image, M, (nW, nH))
 
-def resize(image, width=None, height=None, inter=cv2.INTER_AREA):
+def resize(image, width=None, height=None, inter=cv2.INTER_AREA, bboxes=None):
     # initialize the dimensions of the image to be resized and
     # grab the image size
     dim = None
@@ -89,6 +89,15 @@ def resize(image, width=None, height=None, inter=cv2.INTER_AREA):
 
     # resize the image
     resized = cv2.resize(image, dim, interpolation=inter)
+
+    # if bounding boxes are provided, scale them too
+    if bboxes is not None:
+        from . import bbox
+        scaled_bboxes = []
+        for box in bboxes:
+            scaled_box = bbox.scale_bbox(box, (w, h), dim)
+            scaled_bboxes.append(scaled_box)
+        return resized, scaled_bboxes
 
     # return the resized image
     return resized
@@ -206,6 +215,17 @@ def is_cv4(or_better=False):
 
     # otherwise we want to check for *strictly* OpenCV 4
     return major == 4
+
+def is_cv5(or_better=False):
+    # grab the OpenCV major version number
+    major = get_opencv_major_version()
+
+    # check to see if we are using *at least* OpenCV 5
+    if or_better:
+        return major >= 5
+
+    # otherwise we want to check for *strictly* OpenCV 5
+    return major == 5
 
 def get_opencv_major_version(lib=None):
     # if the supplied library is None, import OpenCV
