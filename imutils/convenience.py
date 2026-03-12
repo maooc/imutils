@@ -62,35 +62,49 @@ def rotate_bound(image, angle):
     # perform the actual rotation and return the image
     return cv2.warpAffine(image, M, (nW, nH))
 
-def resize(image, width=None, height=None, inter=cv2.INTER_AREA):
-    # initialize the dimensions of the image to be resized and
-    # grab the image size
+def resize(image, width=None, height=None, inter=cv2.INTER_AREA, bboxes=None):
+    """
+    Resize an image and optionally scale bounding boxes accordingly.
+    
+    Args:
+        image: Input image
+        width: Target width (if None, computed from height)
+        height: Target height (if None, computed from width)
+        inter: Interpolation method for resizing
+        bboxes: Optional list of bounding boxes in [xmin, ymin, xmax, ymax] format
+                that will be scaled along with the image
+    
+    Returns:
+        If bboxes is None: returns resized image
+        If bboxes is provided: returns tuple of (resized_image, scaled_bboxes)
+    """
     dim = None
     (h, w) = image.shape[:2]
 
-    # if both the width and height are None, then return the
-    # original image
     if width is None and height is None:
-        return image
+        if bboxes is None:
+            return image
+        return image, bboxes
 
-    # check to see if the width is None
     if width is None:
-        # calculate the ratio of the height and construct the
-        # dimensions
         r = height / float(h)
         dim = (int(w * r), height)
-
-    # otherwise, the height is None
     else:
-        # calculate the ratio of the width and construct the
-        # dimensions
         r = width / float(w)
         dim = (width, int(h * r))
 
-    # resize the image
     resized = cv2.resize(image, dim, interpolation=inter)
 
-    # return the resized image
+    if bboxes is not None:
+        import numpy as np
+        bboxes = np.array(bboxes, dtype=np.float32)
+        scaled_bboxes = bboxes.copy()
+        scaled_bboxes[:, 0] = bboxes[:, 0] * r
+        scaled_bboxes[:, 1] = bboxes[:, 1] * r
+        scaled_bboxes[:, 2] = bboxes[:, 2] * r
+        scaled_bboxes[:, 3] = bboxes[:, 3] * r
+        return resized, scaled_bboxes
+
     return resized
 
 def skeletonize(image, size, structuring=cv2.MORPH_RECT):
@@ -153,8 +167,8 @@ def auto_canny(image, sigma=0.33):
 
 def grab_contours(cnts):
     # if the length the contours tuple returned by cv2.findContours
-    # is '2' then we are using either OpenCV v2.4, v4-beta, or
-    # v4-official
+    # is '2' then we are using either OpenCV v2.4, v4-beta, v4-official,
+    # or v5.x (OpenCV 5 maintains the same signature as OpenCV 4)
     if len(cnts) == 2:
         cnts = cnts[0]
 
@@ -206,6 +220,17 @@ def is_cv4(or_better=False):
 
     # otherwise we want to check for *strictly* OpenCV 4
     return major == 4
+
+def is_cv5(or_better=False):
+    # grab the OpenCV major version number
+    major = get_opencv_major_version()
+
+    # check to see if we are using *at least* OpenCV 5
+    if or_better:
+        return major >= 5
+
+    # otherwise we want to check for *strictly* OpenCV 5
+    return major == 5
 
 def get_opencv_major_version(lib=None):
     # if the supplied library is None, import OpenCV
